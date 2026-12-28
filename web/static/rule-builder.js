@@ -149,9 +149,13 @@ function attachAutocomplete(wrap, fieldSel, opSel) {
 
 // ─── Rule row ─────────────────────────────────────────────────────────────────
 
+function isPlaylistOperator(op) {
+    return op === 'inPlaylist' || op === 'notInPlaylist';
+}
+
 function buildRuleRow(field, op, value) {
-    var fieldVal = field || 'title';
     var opVal = op || 'contains';
+    var fieldVal = isPlaylistOperator(opVal) ? 'title' : field || 'title';
 
     var row = document.createElement('div');
     row.className = 'rule-row';
@@ -186,6 +190,19 @@ function buildRuleRow(field, op, value) {
     } else {
         valInput.placeholder = 'value';
     }
+
+    // Keep existing path references intact when switching between editors.
+    if (isPlaylistOperator(opVal) && field === 'path') {
+        row.dataset.playlistKey = 'path';
+        Array.from(opSel.options).forEach(function(option) {
+            if (isPlaylistOperator(option.value)) option.textContent = option.textContent.replace('(ID)', '(path)');
+        });
+    }
+    function syncPlaylistField() {
+        fieldSel.disabled = isPlaylistOperator(opSel.value);
+    }
+    opSel.addEventListener('change', syncPlaylistField);
+    syncPlaylistField();
 
     var removeBtn = document.createElement('button');
     removeBtn.type = 'button';
@@ -295,6 +312,7 @@ function buildCriterionFromRow(row) {
     var field = row.querySelector('[name=rule_field]').value;
     var op    = row.querySelector('[name=rule_op]').value;
     var raw   = row.querySelector('[name=rule_value]').value;
+    if (isPlaylistOperator(op)) field = row.dataset.playlistKey || 'id';
     var value = coerceValue(op, getFieldType(field), raw);
     var c = {}; c[op] = {}; c[op][field] = value;
     return c;
